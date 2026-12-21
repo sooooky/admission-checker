@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Application, Student, VaultData } from '../lib/types';
 import { NEIS_FAIL_REASONS, NEIS_PERIODS, admTypeOf, recordResult, setStage1 } from '../lib/types';
-import { splitMajor } from '../lib/splitMajor';
+import { mergeTrack, splitMajor } from '../lib/splitMajor';
 import { exportNeis, neisGaps, neisRows, type NeisRow } from '../lib/neis';
 import { maskName } from '../lib/format';
 import { Modal, btn, toast } from './ui';
@@ -43,8 +43,8 @@ export function NeisModal({
   );
   const [showSplit, setShowSplit] = useState(false);
   const applySplits = () => {
-    for (const { r, s } of splits) onChangeApp(r.app.id, (a) => ({ ...a, major: s.major, track: a.track || s.track }));
-    toast(`${splits.length}건의 모집단위에서 전형을 세부유형으로 나눴습니다`);
+    for (const { s, r } of splits) onChangeApp(r.app.id, (a) => ({ ...a, major: s.major, track: mergeTrack(a.track, s.track) }));
+    toast(`${splits.length}건: 학과명은 모집단위에 남기고 나머지는 세부유형으로 옮겼습니다`);
     setShowSplit(false);
   };
 
@@ -101,7 +101,7 @@ export function NeisModal({
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
             <div className="flex flex-wrap items-center gap-2">
               <span>
-                모집단위 칸에 <b>전형(세부유형)이 함께 적힌 원서 {splits.length}건</b>이 있습니다. 학과·학부는 모집단위로, 전형은 세부유형으로 나눌 수 있습니다.
+                모집단위 칸에 <b>학과명 외의 내용이 함께 적힌 원서 {splits.length}건</b>이 있습니다. 학과·학부 이름만 모집단위에 남기고 나머지는 세부유형으로 옮길 수 있습니다.
               </span>
               <button className={btn.secondary} onClick={() => setShowSplit(!showSplit)}>
                 {showSplit ? '미리 보기 닫기' : '모집단위에서 전형 나누기'}
@@ -124,7 +124,7 @@ export function NeisModal({
                         <tr key={r.app.id} className="border-t border-slate-100">
                           <td className="px-2 py-1">{r.university}</td>
                           <td className="px-2 py-1 text-slate-500">{r.major}</td>
-                          <td className="px-2 py-1 font-medium">{r.track ? <span title="이미 세부유형이 있어 그대로 둡니다">{r.track} (유지)</span> : s.track}</td>
+                          <td className="px-2 py-1 font-medium" title={r.track ? '기존 세부유형 뒤에 덧붙입니다' : ''}>{mergeTrack(r.track, s.track)}</td>
                           <td className="px-2 py-1 font-medium">{s.major}</td>
                         </tr>
                       ))}
