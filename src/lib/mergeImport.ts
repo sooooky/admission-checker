@@ -117,13 +117,14 @@ export interface FieldChange {
   kind: 'fill' | 'refine';
 }
 
-export type StudentChoice = Record<string, string>; // 들어온 학생 key → 기존 student id 또는 'new'
+export type StudentChoice = Record<string, string>; // 들어온 학생 key → 기존 student id | 'new' | 'skip'
 
 export interface PlanItem {
   inc: InApp;
   /** 같은 학생: 기존 학생 (없으면 새 학생) */
   student?: Student;
-  kind: 'same' | 'similar' | 'new';
+  /** skip: 학생을 건너뛰어 불러오지 않음 */
+  kind: 'same' | 'similar' | 'new' | 'skip';
   target?: Application;
   /** 비슷한 원서 후보 (같은 대학의 원서들) */
   candidates: Application[];
@@ -134,8 +135,15 @@ export interface PlanItem {
 
 export interface StudentPlan {
   inc: InStudent;
-  /** same: 기존 학생 / new: 새 학생 / ambiguous: 동명이인 */
-  kind: 'same' | 'new' | 'ambiguous';
+  /** same: 기존 학생 / new: 새 학생 / ambiguous: 확인 필요 / skip: 건너뜀 */
+  kind: 'same' | 'new' | 'ambiguous' | 'skip';
+  /**
+   * 새 학생·확인 필요·건너뜀인 이유
+   * noName: 같은 이름 없음 / birthDiff: 이름은 같고 생년월일이 다름 / dupName: 같은 이름이 여럿
+   */
+  reason?: 'noName' | 'birthDiff' | 'dupName';
+  /** 선생님이 직접 고른 경우 */
+  chosen?: boolean;
   student?: Student;
   candidates: Student[];
   changes: { field: string; label: string; from: string; to: string }[];
@@ -147,29 +155,48 @@ export interface Plan {
   skippedRows: number;
 }
 
-function matchStudent(inc: InStudent, base: Student[], choice: StudentChoice): Pick<StudentPlan, 'kind' | 'student' | 'candidates'> {
-  const sameName = base.filter((s) => s.name === inc.name);
+/** 이름 비교용: 공백·괄호 안 내용(예: 홍길동(1), 홍길동 (A))·끝 숫자/기호를 뺌 */
+export const nameKey = (n: string) =>
+  n
+    .replace(/[(（[].*?[)）\]]/g, '')
+    .replace(/[\s·.]/g, '')
+    .replace(/(?<=[가-힣])[0-9A-Za-z*]+$/, '');
+
+type Match = Pick<StudentPlan, 'kind' | 'student' | 'candidates' | 'reason' | 'chosen'>;
+
+function matchStudent(inc: InStudent, base: Student[], choice: StudentChoice, onlyExisting: boolean): Match {
+  const key = nameKey(inc.name);
+  const sameName = key ? base.filter((s) => nameKey(s.name) === key) : [];
   const chosen = choice[inc.key];
-  if (chosen === 'new') return { kind: 'new', candidates: sameName };
+  if (chosen === 'new') return { kind: 'new', candidates: sameName, chosen: true, reason: sameName.length ? 'birthDiff' : 'noName' };
+  if (chosen === 'skip') return { kind: 'skip', candidates: sameName, chosen: true, reason: sameName.length ? 'birthDiff' : 'noName' };
   if (chosen) {
     const s = base.find((x) => x.id === chosen);
-    if (s) return { kind: 'same', student: s, candidates: sameName };
+    if (s) return { kind: 'same', student: s, candidates: sameName, chosen: true };
   }
-  if (!sameName.length) return { kind: 'new', candidates: [] };
+  const r = autoMatch(inc, sameName);
+  // "기존 학생만 보완": 목록에 없는 학생은 건너뜀 (확인 필요는 그대로 두어 선생님이 고를 수 있게)
+  if (onlyExisting && r.kind === 'new') return { ...r, kind: 'skip' };
+  return r;
+}
+
+function autoMatch(inc: InStudent, sameName: Student[]): Match {
+  if (!sameName.length) return { kind: 'new', candidates: [], reason: 'noName' };
   if (inc.birth) {
     const b = sameName.filter((s) => s.birth === inc.birth);
     if (b.length === 1) return { kind: 'same', student: b[0], candidates: [] };
-    if (b.length > 1) return { kind: 'ambiguous', candidates: b };
-    // 생년월일이 다른 동명이인만 있으면 새 학생 (기존 학생에 생년월일이 없으면 후보)
-    const noBirth = sameName.filter((s) => !s.birth);
-    return noBirth.length === 1 && sameName.length === 1 ? { kind: 'same', student: noBirth[0], candidates: [] } : { kind: 'new', candidates: [] };
+    if (b.length > 1) return { kind: 'ambiguous', candidates: b, reason: 'dupName' };
+    // 기존 학생에 생년월일이 비어 있고 같은 이름이 한 명뿐이면 같은 학생
+    if (sameName.length === 1 && !sameName[0].birth) return { kind: 'same', student: sameName[0], candidates: [] };
+    // 이름은 같은데 생년월일이 다름 → 바로 새 학생으로 넣지 않고 선생님 확인
+    return { kind: 'ambiguous', candidates: sameName, reason: 'birthDiff' };
   }
   if (inc.phone) {
     const p = sameName.filter((s) => s.phone === inc.phone);
     if (p.length === 1) return { kind: 'same', student: p[0], candidates: [] };
   }
   if (sameName.length === 1) return { kind: 'same', student: sameName[0], candidates: [] };
-  return { kind: 'ambiguous', candidates: sameName };
+  return { kind: 'ambiguous', candidates: sameName, reason: 'dupName' };
 }
 
 function studentChanges(s: Student, inc: InStudent): StudentPlan['changes'] {
@@ -207,16 +234,20 @@ function appChanges(t: Application, inc: InApp, refine: boolean): FieldChange[] 
   return out;
 }
 
-export function buildPlan(sheet: SheetData, mapping: ColumnMapping, base: VaultData, opt: { refine: boolean; studentChoice: StudentChoice }): Plan {
+export function buildPlan(sheet: SheetData, mapping: ColumnMapping, base: VaultData, opt: { refine: boolean; studentChoice: StudentChoice; onlyExisting?: boolean }): Plan {
   const { students: incStudents, apps, skippedRows } = parseIncoming(sheet, mapping);
   const sp = new Map<string, StudentPlan>();
   for (const inc of incStudents) {
-    const r = matchStudent(inc, base.students, opt.studentChoice);
+    const r = matchStudent(inc, base.students, opt.studentChoice, !!opt.onlyExisting);
     sp.set(inc.key, { inc, ...r, changes: r.student ? studentChanges(r.student, inc) : [] });
   }
   const items: PlanItem[] = [];
   for (const inc of apps) {
     const s = sp.get(inc.student.key)!;
+    if (s.kind === 'skip' || (s.kind === 'ambiguous' && opt.onlyExisting)) {
+      items.push({ inc, kind: 'skip', candidates: [], changes: [] });
+      continue;
+    }
     if (s.kind !== 'same' || !s.student) {
       items.push({ inc, kind: 'new', candidates: [], changes: [] });
       continue;
@@ -313,7 +344,15 @@ export function applyPlan(base: VaultData, plan: Plan, decisions: AppDecision, o
   // 이번 파일 안에서 같은 새 원서가 반복되면 한 번만 추가
   const addedKeys = new Map<string, Application>();
   for (const it of plan.items) {
-    const d = it.kind === 'similar' ? decisions[it.inc.key] ?? it.suggestion ?? 'new' : it.kind === 'same' ? it.target!.id : 'new';
+    if (it.kind === 'skip') continue;
+    const d =
+      it.kind === 'similar'
+        ? decisions[it.inc.key] ?? it.suggestion ?? 'new'
+        : it.kind === 'same'
+          ? it.target!.id
+          : decisions[it.inc.key] === 'skip' // 새 원서는 체크를 풀면 건너뜀
+            ? 'skip'
+            : 'new';
     if (d === 'skip') continue;
     if (d !== 'new') {
       const a = aById.get(d);
