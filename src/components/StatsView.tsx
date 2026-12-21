@@ -5,7 +5,7 @@ import { exportResults } from '../lib/excel';
 import { btn, toast } from './ui';
 import { UnivLink } from './UnivLink';
 
-export function StatsView({ data }: { data: VaultData }) {
+export function StatsView({ data, onOpenNeis }: { data: VaultData; onOpenNeis: () => void }) {
   const st = useMemo(() => computeStats(data), [data]);
   const [kind, setKind] = useState<'전체' | '4년제' | '그 외(전문대 등)'>('전체');
   const univs = st.univs.filter((u) => kind === '전체' || u.kind === kind);
@@ -57,12 +57,17 @@ export function StatsView({ data }: { data: VaultData }) {
       <section className="rounded-2xl bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">📊 진학 실적</h2>
+          <div className="flex flex-wrap gap-2">
           <button
             className={btn.secondary}
             onClick={() => exportResults(data, { includePhone: false, includeBirth: false }).then(() => toast('결과 엑셀을 내려받았습니다 ("진학 실적" 시트 포함)'))}
           >
             ⬇️ 엑셀로 받기 (개인정보 제외)
           </button>
+          <button className={btn.primary} onClick={onOpenNeis}>
+            🏫 NEIS 양식 정리·내보내기
+          </button>
+          </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Tile label="학생" value={st.students} />

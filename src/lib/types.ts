@@ -12,7 +12,18 @@ export interface Student {
   memo?: string;
   /** 최종 등록한 원서 id */
   enrolledAppId?: string;
+  /** 학년·반·번호 (NEIS 진학결과 입력용) */
+  grade?: string;
+  classNo?: string;
+  number?: string;
 }
+
+/** NEIS 진학결과 입력 코드 */
+export const NEIS_PERIODS = ['수시', '수시1차', '수시2차'] as const;
+export type NeisPeriod = (typeof NEIS_PERIODS)[number];
+export const NEIS_STAGE1 = ['합격', '불합격'] as const;
+export const NEIS_FAIL_REASONS = ['불합격', '미응시', '최저미충족', '1단계 불합격'] as const;
+export type NeisFailReason = (typeof NEIS_FAIL_REASONS)[number];
 
 export const ADM_TYPES = ['수시', '정시', '추가'] as const;
 export type AdmType = (typeof ADM_TYPES)[number];
@@ -90,6 +101,12 @@ export interface Application {
   admType?: AdmType;
   /** 정시 모집군 */
   gun?: Gun;
+  /** NEIS 시기 (4년제 수시 / 전문대 수시1차·수시2차). 비우면 자동 */
+  period?: NeisPeriod;
+  /** 1단계 결과 */
+  stage1?: '' | '합격' | '불합격';
+  /** 불합격 사유 (비우면 자동: 1단계 불합격 / 최저미충족 / 불합격) */
+  failReason?: NeisFailReason | '';
   checkedAt: string | null; // ISO
   /** 차수별 결과 기록 (round 오름차순). status/waitNo/round/checkedAt 는 마지막 기록에서 계산됩니다. */
   history: ResultEntry[];

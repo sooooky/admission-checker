@@ -29,6 +29,7 @@ export function SettingsModal({
   onExportBackup,
   onRestoreBackup,
   onWipeAll,
+  onOpenNeis,
 }: {
   settings: Settings;
   data: VaultData;
@@ -38,6 +39,7 @@ export function SettingsModal({
   onExportBackup: () => Promise<void>;
   onRestoreBackup: (b: BackupPayload) => void;
   onWipeAll: () => void;
+  onOpenNeis: () => void;
 }) {
   const [includePhone, setIncludePhone] = useState(false);
   const [includeBirth, setIncludeBirth] = useState(false);
@@ -89,6 +91,13 @@ export function SettingsModal({
             onClick={() => exportResults(data, { includePhone, includeBirth }).then(() => toast('엑셀 파일을 내려받았습니다'))}
           >
             ⬇️ 결과 엑셀 받기
+          </button>
+        </Section>
+
+        <Section title="🏫 NEIS 진학결과 입력 양식">
+          <p className="text-xs text-slate-500">대교협 수시진학관리 저장 규칙에 맞춘 양식(드롭다운·저장점검 포함)으로 내보냅니다. 빈칸은 창에서 바로 채울 수 있습니다.</p>
+          <button className={btn.secondary} disabled={!data.applications.length} onClick={onOpenNeis}>
+            NEIS 양식 정리·내보내기
           </button>
         </Section>
 
