@@ -3,7 +3,7 @@ import type { Application, Student, VaultData } from './types';
 import { NEIS_PERIODS, admLabel, entryDate, entryText, hasMinReq, historyText, newId, parseAdm, parseMinReq } from './types';
 import { computeStats, pct } from './insights';
 import { downloadBlob } from './storage';
-import { splitMajor } from './splitMajor';
+import { mergeTrack, splitMajor } from './splitMajor';
 import {
   KIND_MESSAGE,
   decodeText,
@@ -223,11 +223,10 @@ const studentKey = (s: Pick<Student, 'name' | 'birth' | 'phone'>) => `${s.name}|
 const appKey = (a: Pick<Application, 'studentId' | 'university' | 'major' | 'examNo'>) =>
   `${a.studentId}|${a.university}|${a.major}|${a.examNo}`;
 
-/** 전형 칸이 비어 있고 모집단위에 전형이 함께 적혀 있으면 나눔 */
+/** 모집단위에 학과명 외의 내용이 있으면 학과명만 남기고 나머지는 세부유형으로 (전형 칸이 있으면 덧붙임) */
 function splitTrackMajor(track: string, major: string): { track: string; major: string } {
-  if (track) return { track, major };
   const s = splitMajor(major);
-  return s ? { track: s.track, major: s.major } : { track: '', major };
+  return s ? { track: mergeTrack(track, s.track), major: s.major } : { track, major };
 }
 
 /** 시기 칸이 NEIS 값(수시·수시1차·수시2차)이면 그대로 */
