@@ -61,7 +61,7 @@ export function Modal({
   title: string;
   onClose: () => void;
   children: ReactNode;
-  wide?: boolean;
+  wide?: boolean | 'full';
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -70,7 +70,7 @@ export function Modal({
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center">
-      <div className={`w-full rounded-2xl bg-white shadow-xl ${wide ? 'max-w-4xl' : 'max-w-lg'}`}>
+      <div className={`w-full rounded-2xl bg-white shadow-xl ${wide === 'full' ? 'max-w-[96rem]' : wide ? 'max-w-4xl' : 'max-w-lg'}`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h2 className="text-base font-bold">{title}</h2>
           <button onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label="닫기">

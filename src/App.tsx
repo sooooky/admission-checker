@@ -5,6 +5,7 @@ import { WaitlistView } from './components/WaitlistView';
 import { CalendarView } from './components/CalendarView';
 import { UnivScheduleModal } from './components/UnivScheduleModal';
 import { OpenScheduleContext } from './components/UnivLink';
+import { NeisModal } from './components/NeisModal';
 import { TodayView } from './components/TodayView';
 import { StatsView } from './components/StatsView';
 import { createKey, decryptJSON, encryptJSON, type KeyHandle } from './lib/crypto';
@@ -46,7 +47,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('list');
   const [hideInfo, setHideInfo] = useState(false);
   const [schedUniv, setSchedUniv] = useState<string | null>(null);
-  const [modal, setModal] = useState<null | 'import' | 'settings' | { edit: Application | null }>(null);
+  const [modal, setModal] = useState<null | 'import' | 'settings' | 'neis' | { edit: Application | null }>(null);
 
   const keyRef = useRef<KeyHandle | null>(null);
   const dirtyRef = useRef(false);
@@ -375,7 +376,7 @@ export default function App() {
         {tab === 'today' && (
           <TodayView {...rowProps} onNavigate={setTab} />
         )}
-        {tab === 'stats' && <StatsView data={data} />}
+        {tab === 'stats' && <StatsView data={data} onOpenNeis={() => setModal('neis')} />}
         {tab === 'calendar' && (
           <CalendarView
             students={data.students}
@@ -403,6 +404,15 @@ export default function App() {
       <footer className="mx-auto max-w-6xl px-4 pb-6 text-right text-[11px] text-slate-400">버전 {__BUILD_TIME__}</footer>
 
       {modal === 'import' && <ImportModal data={data} onClose={() => setModal(null)} onImport={(d) => commit(() => d)} />}
+      {modal === 'neis' && (
+        <NeisModal
+          data={data}
+          hideInfo={hideInfo}
+          onClose={() => setModal(null)}
+          onChangeApp={changeApp}
+          onChangeStudent={(id, patch) => commit((d) => ({ ...d, students: d.students.map((s) => (s.id === id ? { ...s, ...patch } : s)) }))}
+        />
+      )}
       {modal === 'settings' && (
         <SettingsModal
           settings={settings}
@@ -416,6 +426,7 @@ export default function App() {
             setUniversities((u) => ({ ...u, ...(b.universities ?? {}) }));
             if (Array.isArray(b.schedule)) setSchedule((cur) => mergeSchedule(cur, b.schedule ?? []));
           }}
+          onOpenNeis={() => setModal('neis')}
           onWipeAll={() => {
             wipeAll();
             keyRef.current = null;

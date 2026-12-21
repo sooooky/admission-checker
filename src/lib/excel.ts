@@ -1,6 +1,6 @@
 import type * as ExcelJSType from 'exceljs';
 import type { Application, Student, VaultData } from './types';
-import { admLabel, entryDate, entryText, hasMinReq, historyText, newId, parseAdm, parseMinReq } from './types';
+import { NEIS_PERIODS, admLabel, entryDate, entryText, hasMinReq, historyText, newId, parseAdm, parseMinReq } from './types';
 import { computeStats, pct } from './insights';
 import { downloadBlob } from './storage';
 import {
@@ -150,6 +150,7 @@ export interface AppGroup {
   examNo: number;
   minReq: number;
   admType: number;
+  track: number;
   gun: number;
 }
 export interface ColumnMapping {
@@ -157,11 +158,14 @@ export interface ColumnMapping {
   birth: number;
   phone: number;
   memo: number;
+  grade: number;
+  classNo: number;
+  number: number;
   groups: AppGroup[];
 }
-export const emptyGroup = (): AppGroup => ({ univ: -1, major: -1, examNo: -1, minReq: -1, admType: -1, gun: -1 });
+export const emptyGroup = (): AppGroup => ({ univ: -1, major: -1, examNo: -1, minReq: -1, admType: -1, gun: -1, track: -1 });
 
-type Field = 'name' | 'birth' | 'phone' | 'memo' | 'univ' | 'major' | 'examNo' | 'minReq' | 'admType' | 'gun';
+type Field = 'name' | 'birth' | 'phone' | 'memo' | 'grade' | 'classNo' | 'number' | 'univ' | 'major' | 'examNo' | 'minReq' | 'admType' | 'gun' | 'track';
 
 function classify(header: string): Field | null {
   const h = header.replace(/\s|\(|\)|\[|\]|_/g, '').toLowerCase();
@@ -171,7 +175,10 @@ function classify(header: string): Field | null {
   if (/^(모집)?군\d*$|가나다군/.test(h)) return 'gun';
   if (/메모|비고|특이사항/.test(h)) return 'memo';
   if (/수험번호|수험|접수번호|exam/.test(h)) return 'examNo';
-  if (/전형/.test(h)) return null; // 전형은 사용하지 않음
+  if (/^학년$/.test(h)) return 'grade';
+  if (/^반$/.test(h)) return 'classNo';
+  if (/^(번호|출석번호)$/.test(h)) return 'number';
+  if (/세부유형|전형/.test(h)) return 'track';
   if (/모집단위|학과|학부|전공|계열|major/.test(h)) return 'major';
   if (/생년월일|생일|birth|주민/.test(h)) return 'birth';
   if (/핸드폰|휴대폰|휴대전화|전화|연락처|phone|mobile|^hp/.test(h)) return 'phone';
@@ -182,12 +189,12 @@ function classify(header: string): Field | null {
 }
 
 export function guessMapping(headers: string[]): ColumnMapping {
-  const m: ColumnMapping = { name: -1, birth: -1, phone: -1, memo: -1, groups: [] };
+  const m: ColumnMapping = { name: -1, birth: -1, phone: -1, memo: -1, grade: -1, classNo: -1, number: -1, groups: [] };
   const groups = new Map<string, AppGroup>();
   headers.forEach((header, i) => {
     const f = classify(header);
     if (!f) return;
-    if (f === 'name' || f === 'birth' || f === 'phone' || f === 'memo') {
+    if (f === 'name' || f === 'birth' || f === 'phone' || f === 'memo' || f === 'grade' || f === 'classNo' || f === 'number') {
       if (m[f] < 0) m[f] = i;
       return;
     }
@@ -215,6 +222,12 @@ const studentKey = (s: Pick<Student, 'name' | 'birth' | 'phone'>) => `${s.name}|
 const appKey = (a: Pick<Application, 'studentId' | 'university' | 'major' | 'examNo'>) =>
   `${a.studentId}|${a.university}|${a.major}|${a.examNo}`;
 
+/** 시기 칸이 NEIS 값(수시·수시1차·수시2차)이면 그대로 */
+function periodOf(raw: string): Pick<Application, 'period'> {
+  const v = raw.replace(/\s/g, '');
+  return (NEIS_PERIODS as readonly string[]).includes(v) ? { period: v as Application['period'] } : {};
+}
+
 export function buildImport(
   sheet: SheetData,
   mapping: ColumnMapping,
@@ -238,9 +251,10 @@ export function buildImport(
     }
     const info = { name, birth: normalizeBirth(get(row, mapping.birth)), phone: normalizePhone(get(row, mapping.phone)) };
     const memo = get(row, mapping.memo);
+    const cls = { grade: get(row, mapping.grade), classNo: get(row, mapping.classNo), number: get(row, mapping.number) };
     let student = byKey.get(studentKey(info));
     if (!student) {
-      student = { id: newId(), ...info, memo };
+      student = { id: newId(), ...info, memo, ...Object.fromEntries(Object.entries(cls).filter(([, v]) => v)) };
       students.push(student);
       byKey.set(studentKey(info), student);
       addedStudents++;
@@ -248,6 +262,7 @@ export function buildImport(
       // 이미 있는 학생: 비어 있는 칸만 채움 (앱에서 입력한 값은 덮어쓰지 않음)
       if (!student.phone && info.phone) student.phone = info.phone;
       if (!student.memo && memo) student.memo = memo;
+      for (const k of ['grade', 'classNo', 'number'] as const) if (!student[k] && cls[k]) student[k] = cls[k];
     }
     for (const g of mapping.groups) {
       const university = normalizeUniv(get(row, g.univ));
@@ -256,7 +271,7 @@ export function buildImport(
         id: newId(),
         studentId: student.id,
         university,
-        track: '',
+        track: get(row, g.track),
         major: get(row, g.major),
         examNo: get(row, g.examNo).replace(/\s/g, ''),
         status: '미조회',
@@ -265,6 +280,7 @@ export function buildImport(
         note: '',
         minReq: parseMinReq(get(row, g.minReq)),
         ...parseAdm(get(row, g.admType), get(row, g.gun)),
+        ...periodOf(get(row, g.admType)),
         checkedAt: null,
         history: [],
       };
@@ -272,6 +288,8 @@ export function buildImport(
       if (appKeys.has(k)) {
         const existing = applications.find((x) => appKey(x) === k);
         if (existing && !existing.minReq && app.minReq) existing.minReq = app.minReq;
+        if (existing && !existing.track && app.track) existing.track = app.track;
+        if (existing && !existing.period && app.period) existing.period = app.period;
         continue;
       }
       appKeys.add(k);

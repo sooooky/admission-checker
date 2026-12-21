@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Application, Student } from '../lib/types';
-import { ADM_TYPES, GUNS, STATUSES, newId, withHistory, type ResultEntry } from '../lib/types';
+import { ADM_TYPES, GUNS, NEIS_FAIL_REASONS, NEIS_PERIODS, STATUSES, newId, withHistory, type ResultEntry } from '../lib/types';
 import { formatBirth, formatPhone, normalizeBirth, normalizePhone, normalizeUniv } from '../lib/format';
 import { Modal, btn, inputCls } from './ui';
 
@@ -25,6 +25,7 @@ export function EditModal({
   const [birth, setBirth] = useState(existing ? formatBirth(existing.birth) : '');
   const [phone, setPhone] = useState(existing ? formatPhone(existing.phone) : '');
   const [memo, setMemo] = useState(existing?.memo ?? '');
+  const [cls, setCls] = useState({ grade: existing?.grade ?? '', classNo: existing?.classNo ?? '', number: existing?.number ?? '' });
   const [a, setA] = useState<Application>(
     app ?? {
       id: newId(),
@@ -65,6 +66,7 @@ export function EditModal({
     setBirth(s ? formatBirth(s.birth) : '');
     setPhone(s ? formatPhone(s.phone) : '');
     setMemo(s?.memo ?? '');
+    setCls({ grade: s?.grade ?? '', classNo: s?.classNo ?? '', number: s?.number ?? '' });
   };
 
   const field = (label: string, el: React.ReactNode) => (
@@ -76,11 +78,15 @@ export function EditModal({
 
   const save = () => {
     const student: Student = {
+      ...base, // 등록 대학 등 이 창에 없는 학생 정보는 유지
       id: base?.id ?? newId(),
       name: name.trim(),
       birth: normalizeBirth(birth),
       phone: normalizePhone(phone),
       memo: memo.trim(),
+      grade: cls.grade.trim(),
+      classNo: cls.classNo.trim(),
+      number: cls.number.trim(),
     };
     onSave(
       withHistory(
@@ -119,6 +125,26 @@ export function EditModal({
             {field('생년월일', <input className={inputCls} value={birth} placeholder="2007.03.15" onChange={(e) => setBirth(e.target.value)} />)}
             {field('핸드폰', <input className={inputCls} value={phone} placeholder="010-0000-0000" onChange={(e) => setPhone(e.target.value)} />)}
           </div>
+          <div className="grid grid-cols-3 gap-2 sm:w-1/2">
+            {(
+              [
+                ['grade', '학년'],
+                ['classNo', '반'],
+                ['number', '번호'],
+              ] as const
+            ).map(([k, label]) =>
+              field(
+                label,
+                <input
+                  key={k}
+                  className={inputCls}
+                  inputMode="numeric"
+                  value={cls[k]}
+                  onChange={(e) => setCls({ ...cls, [k]: e.target.value.replace(/[^\d]/g, '') })}
+                />,
+              ),
+            )}
+          </div>
           {field(
             '학생 메모 (원서와 별개, 이 학생의 모든 원서에 표시)',
             <textarea className={inputCls} rows={2} value={memo} placeholder="예: 정시 병행, 등록 의사 확인 필요" onChange={(e) => setMemo(e.target.value)} />,
@@ -130,6 +156,10 @@ export function EditModal({
           {field('대학 *', <input className={inputCls} value={a.university} onChange={(e) => setA({ ...a, university: e.target.value })} />)}
           {field('수험번호', <input className={inputCls} value={a.examNo} onChange={(e) => setA({ ...a, examNo: e.target.value })} />)}
           {field('모집단위', <input className={inputCls} value={a.major} onChange={(e) => setA({ ...a, major: e.target.value })} />)}
+          {field(
+            '세부유형 (전형, NEIS용)',
+            <input className={inputCls} value={a.track} placeholder="예: 학생부교과(지역균형전형)" onChange={(e) => setA({ ...a, track: e.target.value })} />,
+          )}
           {field(
             '모집 시기',
             <div className="flex gap-2">
@@ -172,6 +202,34 @@ export function EditModal({
               <option value="미충족">있음 · 미충족</option>
             </select>,
           )}
+          {field(
+            'NEIS 시기',
+            <select className={inputCls} value={a.period ?? ''} onChange={(e) => setA({ ...a, period: (e.target.value || undefined) as Application['period'] })}>
+              <option value="">자동 (4년제 수시)</option>
+              {NEIS_PERIODS.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>,
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            {field(
+              '1단계',
+              <select className={inputCls} value={a.stage1 ?? ''} onChange={(e) => setA({ ...a, stage1: e.target.value as Application['stage1'] })}>
+                <option value="">(없음)</option>
+                <option>합격</option>
+                <option>불합격</option>
+              </select>,
+            )}
+            {field(
+              '불합격사유',
+              <select className={inputCls} value={a.failReason ?? ''} onChange={(e) => setA({ ...a, failReason: e.target.value as Application['failReason'] })}>
+                <option value="">자동</option>
+                {NEIS_FAIL_REASONS.filter((x) => x !== '1단계 불합격').map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>,
+            )}
+          </div>
         </div>
 
         <fieldset className="space-y-2 rounded-xl bg-slate-50 p-3">
