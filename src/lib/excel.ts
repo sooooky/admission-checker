@@ -224,13 +224,13 @@ const appKey = (a: Pick<Application, 'studentId' | 'university' | 'major' | 'exa
   `${a.studentId}|${a.university}|${a.major}|${a.examNo}`;
 
 /** 모집단위에 학과명 외의 내용이 있으면 학과명만 남기고 나머지는 세부유형으로 (전형 칸이 있으면 덧붙임) */
-function splitTrackMajor(track: string, major: string): { track: string; major: string } {
+export function splitTrackMajor(track: string, major: string): { track: string; major: string } {
   const s = splitMajor(major);
   return s ? { track: mergeTrack(track, s.track), major: s.major } : { track, major };
 }
 
 /** 시기 칸이 NEIS 값(수시·수시1차·수시2차)이면 그대로 */
-function periodOf(raw: string): Pick<Application, 'period'> {
+export function periodOf(raw: string): Pick<Application, 'period'> {
   const v = raw.replace(/\s/g, '');
   return (NEIS_PERIODS as readonly string[]).includes(v) ? { period: v as Application['period'] } : {};
 }
