@@ -15,7 +15,7 @@
 - 결과는 `Application.history`(시간순 `ResultEntry` 배열, 마지막이 현재 상태)가 원본이고, `status/waitNo/round/checkedAt` 은 `withHistory()` 로 계산되는 값. 결과 기록은 `recordResult()`(이전 기록 보존, 30분 안 재기록은 고침), 취소는 `undoLast()`. 예전 데이터(version 1, 차수별)는 `migrateVault()` 가 차수 순으로 정렬해 version 2 로 변환.
 - 대학 조회 주소(`admchk_universities_v1`), 일정(`admchk_schedule_v1`), 설정은 개인정보가 아니므로 평문 저장.
 - `src/data/univDirectory.ts`: 내장 4년제 대학 목록(입학처·시행계획 링크). 대학명 매칭은 `lib/univLookup.ts`의 `findUniversity`/`resolveUniv`(캠퍼스·줄임말 처리).
-- `src/lib/neis.ts`: NEIS 진학결과 입력 양식 변환(`toNeisRow`: 최종결과·불합격사유·최초후보순위=처음 예비번호·등록여부 자동), 점검(`neisCheck`=양식의 저장점검 수식), 내보내기(`exportNeis`: 드롭다운·조건부서식·표준코드 시트). 수시 원서만. 편집 창은 `components/NeisModal.tsx`.
+- `src/lib/neis.ts`: NEIS 진학결과 입력 양식 변환(`toNeisRow`: 최종결과·불합격사유·최초후보순위=처음 예비번호·등록여부 자동), 점검(`neisCheck`=양식의 저장점검 수식), 내보내기(`exportNeis`: 드롭다운·조건부서식·표준코드 시트). 수시 원서만, 비고 열은 항상 빈칸(앱 메모는 개인정보라 내보내지 않음). 1단계 결과는 `setStage1()`(1단계 불합격이면 결과도 불합격 기록, 1단계 합격은 최종 결과와 무관). 모집단위에 섞인 전형은 `lib/splitMajor.ts`가 세부유형/모집단위로 나눔(불러오기 자동, NEIS 창 미리 보기 후 적용). 편집 창은 `components/NeisModal.tsx`.
 - `src/lib/insights.ts`: 등록 대학·정시 규칙 경고(`studentInsight`)와 진학 실적 집계(`computeStats`). 모집 시기는 `admTypeOf()`(없으면 수시).
 - `src/data/commonSchedule.ts`: 전국 공통 일정. `src/data/univSchedule.ts`: 대학별 기본 일정(합격자·1단계·충원 발표, 면접·논술·실기; 수시 일정 달력 엑셀의 '일정목록' 시트에서 변환). `lib/builtinSchedule.ts` 가 학생 지원·등록 대학에 맞춰 화면용 일정(`builtin: true`, 저장하지 않음)으로 만들고, 숨김은 `UniversityInfo.hiddenBuiltin`. 학년도가 바뀌면 data 폴더 파일들을 갱신.
 

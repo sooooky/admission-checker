@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Application, ScheduleEvent, Status, Student, UniversityRegistry } from '../lib/types';
-import { STATUSES, admLabel, admTypeOf, checkedToday, entryDate, entryText, hasMinReq, nextMinReq, recordResult, undoLast, type MinReq } from '../lib/types';
+import { STATUSES, admLabel, admTypeOf, checkedToday, setStage1, entryDate, entryText, hasMinReq, nextMinReq, recordResult, undoLast, type MinReq } from '../lib/types';
 import { birthAs, formatBirth, formatDateTime, maskName, maskPhone } from '../lib/format';
 import { encodePayload } from '../lib/autofill';
 import type { Settings } from '../lib/storage';
@@ -425,6 +425,14 @@ function AppRow({
             {a.status === '예비' && a.waitNo && ` ${a.waitNo}번`}
             {a.status === '충원합격' && a.round && ` ${a.round}차`}
           </span>
+          {a.stage1 && (
+            <span
+              className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${a.stage1 === '합격' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}`}
+            >
+              1단계 {a.stage1}
+              {a.stage1 === '합격' && (a.status === '미조회' || a.status === '확인필요') && ' · 최종 미정'}
+            </span>
+          )}
           {handled && (
             <span
               className="rounded bg-blue-600 px-1.5 py-0.5 text-[11px] font-semibold text-white"
@@ -518,6 +526,27 @@ function AppRow({
 
       {/* 결과 기록 (누를 때마다 날짜와 함께 쌓임) */}
       <div className="flex flex-wrap items-center gap-1 lg:ml-auto">
+        {/* 1단계 결과 (최종 결과와 따로) */}
+        <span className="flex items-center gap-0.5 rounded-md border border-slate-200 px-1 py-0.5" title="1단계 결과는 최종 결과와 따로 기록됩니다. 1단계 불합격만 최종 불합격으로 함께 기록됩니다.">
+          <span className="px-0.5 text-[10px] font-semibold text-slate-400">1단계</span>
+          {(['합격', '불합격'] as const).map((v) => (
+            <button
+              key={v}
+              className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                a.stage1 === v ? (v === '합격' ? 'bg-sky-600 text-white' : 'bg-rose-600 text-white') : 'text-slate-500 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                const next = a.stage1 === v ? '' : v;
+                onChangeApp(a.id, (x) => setStage1(x, next));
+                if (next === '불합격') toast('1단계 불합격 → 최종 결과도 불합격으로 기록했습니다');
+                if (next === '합격') toast('1단계 합격만 기록했습니다. 최종 결과는 발표 후 따로 기록해 주세요');
+              }}
+            >
+              {v === '합격' ? '합' : '불'}
+            </button>
+          ))}
+        </span>
+        <span className="ml-1 px-0.5 text-[10px] font-semibold text-slate-400">최종</span>
         {STATUSES.filter((x) => x !== '미조회').map((st) => (
           <button
             key={st}

@@ -28,7 +28,6 @@ export interface NeisRow {
   failReasonAuto: boolean;
   rank: number | '후보순위없음' | '';
   enrolled: '' | 'Y' | 'N';
-  note: string;
   check: string;
 }
 
@@ -95,7 +94,6 @@ export function toNeisRow(a: Application, s: Student | undefined, opt: NeisOptio
     failReasonAuto,
     rank,
     enrolled,
-    note: a.note,
     check: '',
   };
   row.check = neisCheck(row);
@@ -166,7 +164,7 @@ export async function exportNeis(rows: NeisRow[]) {
   rows.forEach((r, i) => {
     const n = i + 2;
     ws.getRow(n).values = [
-      r.grade, r.classNo, r.number, r.name, r.university, r.period, r.track, r.major, r.stage1, r.result, r.failReason, r.rank, r.enrolled, r.note,
+      r.grade, r.classNo, r.number, r.name, r.university, r.period, r.track, r.major, r.stage1, r.result, r.failReason, r.rank, r.enrolled, '', // 비고: 앱의 메모는 개인정보라 내보내지 않음
     ];
     ws.getCell(`O${n}`).value = { formula: CHECK_FORMULA(n), result: r.check };
   });
