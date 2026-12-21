@@ -195,6 +195,15 @@ export function recordResult(app: Application, status: ResultEntry['status'], wa
   return withHistory(app, history);
 }
 
+/**
+ * 1단계 결과를 정합니다. 1단계 불합격이면 원서 결과도 불합격으로 기록합니다(최종 불합격).
+ */
+export function setStage1(app: Application, v: '' | '합격' | '불합격'): Application {
+  let x: Application = { ...app, stage1: v };
+  if (v === '불합격' && x.status !== '불합격') x = recordResult(x, '불합격');
+  return x;
+}
+
 /** 방금(AMEND_MINUTES 안) 남긴 마지막 기록을 취소합니다. 오래된 기록은 수정 창에서 지웁니다. */
 export function undoLast(app: Application): Application | null {
   const last = app.history[app.history.length - 1];

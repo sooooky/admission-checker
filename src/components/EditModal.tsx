@@ -76,6 +76,10 @@ export function EditModal({
     </label>
   );
 
+  // 1단계 불합격이면 최종 결과도 불합격으로 (마지막 기록이 불합격이 아니면 추가)
+  const withStage1Fail = (h: ResultEntry[]): ResultEntry[] =>
+    a.stage1 === '불합격' && h[h.length - 1]?.status !== '불합격' ? [...h, { status: '불합격', waitNo: '', at: new Date().toISOString() }] : h;
+
   const save = () => {
     const student: Student = {
       ...base, // 등록 대학 등 이 창에 없는 학생 정보는 유지
@@ -91,10 +95,12 @@ export function EditModal({
     onSave(
       withHistory(
         { ...a, university: normalizeUniv(a.university), studentId: student.id, examNo: a.examNo.replace(/\s/g, '') },
-        history
-          .map((h, i) => ({ h: { ...h, waitNo: h.status === '예비' ? h.waitNo : '' }, i }))
-          .sort((x, y) => toYmd(x.h.at).localeCompare(toYmd(y.h.at)) || x.i - y.i)
-          .map((x) => x.h),
+        withStage1Fail(
+          history
+            .map((h, i) => ({ h: { ...h, waitNo: h.status === '예비' ? h.waitNo : '' }, i }))
+            .sort((x, y) => toYmd(x.h.at).localeCompare(toYmd(y.h.at)) || x.i - y.i)
+            .map((x) => x.h),
+        ),
       ),
       student,
     );
@@ -213,7 +219,7 @@ export function EditModal({
           )}
           <div className="grid grid-cols-2 gap-2">
             {field(
-              '1단계',
+              '1단계 (불합격이면 최종 불합격)',
               <select className={inputCls} value={a.stage1 ?? ''} onChange={(e) => setA({ ...a, stage1: e.target.value as Application['stage1'] })}>
                 <option value="">(없음)</option>
                 <option>합격</option>

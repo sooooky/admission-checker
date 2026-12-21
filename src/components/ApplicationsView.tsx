@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Application, ScheduleEvent, Status, Student, UniversityRegistry } from '../lib/types';
-import { STATUSES, admLabel, admTypeOf, checkedToday, entryDate, entryText, hasMinReq, nextMinReq, recordResult, undoLast, type MinReq } from '../lib/types';
+import { STATUSES, admLabel, admTypeOf, checkedToday, setStage1, entryDate, entryText, hasMinReq, nextMinReq, recordResult, undoLast, type MinReq } from '../lib/types';
 import { birthAs, formatBirth, formatDateTime, maskName, maskPhone } from '../lib/format';
 import { encodePayload } from '../lib/autofill';
 import type { Settings } from '../lib/storage';
@@ -425,6 +425,13 @@ function AppRow({
             {a.status === '예비' && a.waitNo && ` ${a.waitNo}번`}
             {a.status === '충원합격' && a.round && ` ${a.round}차`}
           </span>
+          {a.stage1 && (
+            <span
+              className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${a.stage1 === '합격' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}`}
+            >
+              1단계 {a.stage1}
+            </span>
+          )}
           {handled && (
             <span
               className="rounded bg-blue-600 px-1.5 py-0.5 text-[11px] font-semibold text-white"
@@ -548,6 +555,19 @@ function AppRow({
             {s.enrolledAppId === a.id ? '★등록' : '☆등록'}
           </button>
         )}
+        <button
+          className={`rounded-md px-1.5 py-1 text-xs font-medium ${
+            a.stage1 === '합격' ? 'bg-sky-100 text-sky-800' : a.stage1 === '불합격' ? 'bg-rose-100 text-rose-800' : 'text-slate-500 hover:bg-slate-100'
+          }`}
+          onClick={() => {
+            const next = a.stage1 === '' || !a.stage1 ? '합격' : a.stage1 === '합격' ? '불합격' : '';
+            onChangeApp(a.id, (x) => setStage1(x, next));
+            if (next === '불합격') toast('1단계 불합격 → 최종 불합격으로 기록했습니다');
+          }}
+          title="1단계 결과: 누를 때마다 없음 → 1단계 합격 → 1단계 불합격(최종 불합격으로 기록)"
+        >
+          {a.stage1 ? `1단계 ${a.stage1 === '합격' ? '합' : '불'}` : '1단계'}
+        </button>
         {!continued && (
           <button
             className="rounded-md px-1.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
