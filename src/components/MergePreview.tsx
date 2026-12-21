@@ -206,7 +206,7 @@ export function MergePreview({
       {(fixes.length > 0 || studentFixes.length > 0) && (
         <details>
           <summary className="cursor-pointer font-semibold">✏️ 보완할 내용 보기 ({fixes.length + studentFixes.length}건)</summary>
-          <ul className="mt-1 max-h-60 space-y-1 overflow-auto text-xs">
+          <ul className="mt-1 space-y-1 text-xs">
             {studentFixes.map((s) => (
               <li key={s.inc.key}>
                 <b>{s.student!.name}</b> 학생: {s.changes.map((c) => `${c.label} ${c.to}`).join(', ')}
@@ -240,7 +240,7 @@ export function MergePreview({
               모두 해제
             </button>
           </div>
-          <ul className="mt-1 max-h-72 space-y-1.5 overflow-auto text-xs">
+          <ul className="mt-1 space-y-1.5 text-xs">
             {[...freshGroups.values()].map((its) => {
               const st = its[0];
               const on = its.filter(isOn).length;
@@ -284,7 +284,7 @@ export function MergePreview({
             ⏭ 건너뛸 학생 보기 ({skippedStudents.length}명, 원서 {skipped.filter((i) => skippedStudents.some((s) => s.inc.key === i.inc.student.key)).length}건)
           </summary>
           <p className="mt-1 text-xs text-blue-700">이 학생들은 불러오지 않습니다. 실제로 새 학생이면 [추가]를 누르세요.</p>
-          <ul className="mt-1 max-h-60 space-y-1 overflow-auto text-xs">
+          <ul className="mt-1 space-y-1 text-xs">
             {skippedStudents.map((s) => (
               <li key={s.inc.key} className="flex flex-wrap items-center gap-2">
                 <span>
