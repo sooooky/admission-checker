@@ -5,7 +5,7 @@ import { exportNeis, neisGaps, neisRows, type NeisRow } from '../lib/neis';
 import { maskName } from '../lib/format';
 import { Modal, btn, toast } from './ui';
 
-const cell = 'w-full rounded border border-slate-200 bg-white px-1.5 py-1 text-xs outline-none focus:border-blue-500';
+const cell = 'rounded border border-slate-200 bg-white px-1.5 py-1 text-xs outline-none focus:border-blue-500';
 const empty = 'border-amber-300 bg-amber-50';
 
 /** NEIS 진학결과 입력 양식과 같은 표: 빈칸을 바로 채우고 엑셀로 내보냅니다. */
@@ -35,7 +35,7 @@ export function NeisModal({
   const studentInput = (r: NeisRow, key: 'grade' | 'classNo' | 'number', w: string) => (
     <input
       key={`${r.app.studentId}-${key}-${r.student?.[key] ?? ''}`}
-      className={`${cell} ${w} text-center ${r.student?.[key] ? '' : empty}`}
+      className={`${cell} ${w} shrink-0 text-center ${r.student?.[key] ? '' : empty}`}
       defaultValue={r.student?.[key] ?? ''}
       inputMode="numeric"
       onBlur={(e) => {
@@ -107,7 +107,7 @@ export function NeisModal({
                   <td className="whitespace-nowrap px-1.5 py-1">{r.university}</td>
                   <td className="px-1 py-1">
                     <select
-                      className={`${cell} w-24 ${r.period ? '' : empty}`}
+                      className={`${cell} w-28 ${r.period ? '' : empty}`}
                       value={r.app.period ?? ''}
                       onChange={(e) => onChangeApp(r.app.id, (a) => ({ ...a, period: (e.target.value || undefined) as Application['period'] }))}
                     >
@@ -136,11 +136,11 @@ export function NeisModal({
                   </td>
                   <td className="px-1 py-1">
                     <select
-                      className={`${cell} w-20`}
+                      className={`${cell} w-[4.5rem]`}
                       value={r.stage1}
                       onChange={(e) => onChangeApp(r.app.id, (a) => ({ ...a, stage1: e.target.value as Application['stage1'] }))}
                     >
-                      <option value="">(없음)</option>
+                      <option value="">-</option>
                       <option>합격</option>
                       <option>불합격</option>
                     </select>
@@ -151,7 +151,7 @@ export function NeisModal({
                   <td className="px-1 py-1">
                     {r.result === '불합격' && r.stage1 !== '불합격' ? (
                       <select
-                        className={`${cell} w-28`}
+                        className={`${cell} w-32`}
                         value={r.app.failReason ?? ''}
                         onChange={(e) => onChangeApp(r.app.id, (a) => ({ ...a, failReason: e.target.value as Application['failReason'] }))}
                       >
