@@ -48,6 +48,7 @@ export function ImportModal({
   const [errDetail, setErrDetail] = useState('');
   const [pasted, setPasted] = useState('');
   const [refine, setRefine] = useState(true);
+  const [onlyExisting, setOnlyExisting] = useState(data.students.length > 0);
   const [studentChoice, setStudentChoice] = useState<StudentChoice>({});
   const [decisions, setDecisions] = useState<AppDecision>({});
 
@@ -95,8 +96,8 @@ export function ImportModal({
 
   const plan = useMemo(() => {
     if (!sheet || !mapping || mode !== 'append') return null;
-    return buildPlan(sheet, mapping, data, { refine, studentChoice });
-  }, [sheet, mapping, data, mode, refine, studentChoice]);
+    return buildPlan(sheet, mapping, data, { refine, studentChoice, onlyExisting });
+  }, [sheet, mapping, data, mode, refine, studentChoice, onlyExisting]);
   const merged = useMemo(() => (plan ? applyPlan(data, plan, decisions, { refine }) : null), [plan, data, decisions, refine]);
   const studentFixes = plan ? plan.students.reduce((n, s) => n + (s.kind === 'same' ? s.changes.length : 0), 0) : 0;
   const canImport = mode === 'append' ? !!merged && merged.added + merged.updated + merged.newStudents + studentFixes > 0 : !!preview && preview.addedApplications + preview.addedStudents > 0;
@@ -277,6 +278,8 @@ export function ImportModal({
                 plan={plan}
                 merged={merged}
                 refine={refine}
+                onlyExisting={onlyExisting}
+                setOnlyExisting={setOnlyExisting}
                 setRefine={setRefine}
                 studentChoice={studentChoice}
                 setStudentChoice={setStudentChoice}
