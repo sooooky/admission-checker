@@ -403,7 +403,27 @@ export default function App() {
       </main>
       <footer className="mx-auto max-w-6xl px-4 pb-6 text-right text-[11px] text-slate-400">버전 {__BUILD_TIME__}</footer>
 
-      {modal === 'import' && <ImportModal data={data} onClose={() => setModal(null)} onImport={(d) => commit(() => d)} />}
+      {modal === 'import' && (
+        <ImportModal
+          data={data}
+          onClose={() => setModal(null)}
+          onImport={(d, renamed) => {
+            commit(() => d);
+            // 대학명을 더 자세한 이름으로 바꾼 경우: 조회 주소·메모 등을 새 이름으로 복사 (캠퍼스 고정은 새 이름이 대신함)
+            if (renamed?.length)
+              setUniversities((u) => {
+                const next = { ...u };
+                for (const [from, to] of renamed) {
+                  if (u[from] && !u[to]) {
+                    const { dirName: _drop, ...rest } = u[from];
+                    next[to] = rest;
+                  }
+                }
+                return next;
+              });
+          }}
+        />
+      )}
       {modal === 'neis' && (
         <NeisModal
           data={data}

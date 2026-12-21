@@ -13,7 +13,9 @@ import {
 } from '../lib/excel';
 import { gridToSheet, parseDelimited } from '../lib/sheetSources';
 import { formatBirth, maskPhone, normalizeBirth, normalizePhone } from '../lib/format';
+import { applyPlan, buildPlan, type AppDecision, type StudentChoice } from '../lib/mergeImport';
 import { Modal, btn, inputCls, toast } from './ui';
+import { MergePreview } from './MergePreview';
 
 function ColSelect({ headers, value, onChange }: { headers: string[]; value: number; onChange: (v: number) => void }) {
   return (
@@ -35,7 +37,7 @@ export function ImportModal({
 }: {
   data: VaultData;
   onClose: () => void;
-  onImport: (next: VaultData) => void;
+  onImport: (next: VaultData, renamedUnivs?: [string, string][]) => void;
 }) {
   const [sheets, setSheets] = useState<SheetData[] | null>(null);
   const [sheetIdx, setSheetIdx] = useState(0);
@@ -45,6 +47,9 @@ export function ImportModal({
   const [err, setErr] = useState('');
   const [errDetail, setErrDetail] = useState('');
   const [pasted, setPasted] = useState('');
+  const [refine, setRefine] = useState(true);
+  const [studentChoice, setStudentChoice] = useState<StudentChoice>({});
+  const [decisions, setDecisions] = useState<AppDecision>({});
 
   const sheet = sheets?.[sheetIdx];
 
@@ -84,9 +89,17 @@ export function ImportModal({
   };
 
   const preview = useMemo(() => {
-    if (!sheet || !mapping) return null;
+    if (!sheet || !mapping || mode !== 'replace') return null;
     return buildImport(sheet, mapping, data, mode);
   }, [sheet, mapping, data, mode]);
+
+  const plan = useMemo(() => {
+    if (!sheet || !mapping || mode !== 'append') return null;
+    return buildPlan(sheet, mapping, data, { refine, studentChoice });
+  }, [sheet, mapping, data, mode, refine, studentChoice]);
+  const merged = useMemo(() => (plan ? applyPlan(data, plan, decisions, { refine }) : null), [plan, data, decisions, refine]);
+  const studentFixes = plan ? plan.students.reduce((n, s) => n + (s.kind === 'same' ? s.changes.length : 0), 0) : 0;
+  const canImport = mode === 'append' ? !!merged && merged.added + merged.updated + merged.newStudents + studentFixes > 0 : !!preview && preview.addedApplications + preview.addedStudents > 0;
 
   const setGroup = (gi: number, patch: Partial<AppGroup>) =>
     setMapping((m) => m && { ...m, groups: m.groups.map((g, i) => (i === gi ? { ...g, ...patch } : g)) });
@@ -251,13 +264,28 @@ export function ImportModal({
             <section className="flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2">
                 <input type="radio" checked={mode === 'append'} onChange={() => setMode('append')} />
-                기존 목록에 추가 (중복은 건너뜀, 결과 기록 유지)
+                기존 목록에 추가·보완 (같은 원서는 빈칸만 채움, 결과 기록 유지)
               </label>
               <label className="flex items-center gap-2">
                 <input type="radio" checked={mode === 'replace'} onChange={() => setMode('replace')} />
                 기존 목록을 지우고 새로 불러오기
               </label>
             </section>
+
+            {plan && merged && (
+              <MergePreview
+                plan={plan}
+                merged={merged}
+                refine={refine}
+                setRefine={setRefine}
+                studentChoice={studentChoice}
+                setStudentChoice={setStudentChoice}
+                decisions={decisions}
+                setDecisions={setDecisions}
+                noName={mapping.name < 0}
+                noUniv={mapping.groups.every((g) => g.univ < 0)}
+              />
+            )}
 
             {preview && (
               <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">
@@ -274,8 +302,15 @@ export function ImportModal({
               </button>
               <button
                 className={btn.primary}
-                disabled={!preview || mapping.name < 0 || preview.addedApplications + preview.addedStudents === 0}
+                disabled={mapping.name < 0 || !canImport}
                 onClick={() => {
+                  if (mode === 'append') {
+                    if (!merged) return;
+                    onImport(merged.data, merged.renamedUnivs);
+                    toast(`새 원서 ${merged.added}건 추가 · 기존 원서 ${merged.updated}건 보완`);
+                    onClose();
+                    return;
+                  }
                   if (!preview) return;
                   if (mode === 'replace' && data.applications.length && !confirm('기존 목록과 기록한 결과가 모두 지워집니다. 계속할까요?')) return;
                   onImport(preview.data);
