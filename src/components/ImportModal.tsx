@@ -299,7 +299,8 @@ export function ImportModal({
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            {/* 목록이 길어도 [불러오기] 버튼은 항상 보이게 창 아래에 고정 */}
+            <div className="sticky -bottom-5 -mx-5 flex justify-end gap-2 border-t border-slate-100 bg-white px-5 py-3">
               <button className={btn.secondary} onClick={() => setSheets(null)}>
                 다른 파일
               </button>

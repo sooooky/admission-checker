@@ -69,15 +69,20 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center">
-      <div className={`w-full rounded-2xl bg-white shadow-xl ${wide === 'full' ? 'max-w-[96rem]' : wide ? 'max-w-4xl' : 'max-w-lg'}`}>
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+    // 창 높이를 화면 안으로 제한하고 내용만 스크롤 (내용이 길어도 위·아래가 잘리지 않게)
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-2 sm:items-center sm:p-4">
+      <div
+        className={`flex max-h-full w-full flex-col rounded-2xl bg-white shadow-xl ${wide === 'full' ? 'max-w-[96rem]' : wide ? 'max-w-4xl' : 'max-w-lg'}`}
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-3">
           <h2 className="text-base font-bold">{title}</h2>
           <button onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label="닫기">
             ✕
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-5" data-modal-body>
+          {children}
+        </div>
       </div>
     </div>
   );
