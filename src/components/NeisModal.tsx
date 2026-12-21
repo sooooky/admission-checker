@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Application, Student, VaultData } from '../lib/types';
-import { NEIS_FAIL_REASONS, NEIS_PERIODS, admTypeOf, setStage1 } from '../lib/types';
+import { NEIS_FAIL_REASONS, NEIS_PERIODS, admTypeOf, recordResult, setStage1 } from '../lib/types';
+import { splitMajor } from '../lib/splitMajor';
 import { exportNeis, neisGaps, neisRows, type NeisRow } from '../lib/neis';
 import { maskName } from '../lib/format';
 import { Modal, btn, toast } from './ui';
@@ -31,6 +32,21 @@ export function NeisModal({
   const needs = (r: NeisRow) =>
     !r.grade || !r.classNo || !r.number || !r.period || !r.track || !r.result || r.check.startsWith('⚠') || r.check.startsWith('△');
   const shown = onlyIssues ? rows.filter(needs) : rows;
+
+  // 모집단위에 전형이 함께 적힌 원서 → 세부유형/모집단위로 나누기 (미리 보기 후 적용)
+  const splits = useMemo(
+    () =>
+      rows
+        .map((r) => ({ r, s: splitMajor(r.major) }))
+        .filter((x): x is { r: NeisRow; s: NonNullable<ReturnType<typeof splitMajor>> } => !!x.s),
+    [rows],
+  );
+  const [showSplit, setShowSplit] = useState(false);
+  const applySplits = () => {
+    for (const { r, s } of splits) onChangeApp(r.app.id, (a) => ({ ...a, major: s.major, track: a.track || s.track }));
+    toast(`${splits.length}건의 모집단위에서 전형을 세부유형으로 나눴습니다`);
+    setShowSplit(false);
+  };
 
   const studentInput = (r: NeisRow, key: 'grade' | 'classNo' | 'number', w: string) => (
     <input
@@ -81,6 +97,47 @@ export function NeisModal({
             </button>
           </div>
         </div>
+        {splits.length > 0 && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                모집단위 칸에 <b>전형(세부유형)이 함께 적힌 원서 {splits.length}건</b>이 있습니다. 학과·학부는 모집단위로, 전형은 세부유형으로 나눌 수 있습니다.
+              </span>
+              <button className={btn.secondary} onClick={() => setShowSplit(!showSplit)}>
+                {showSplit ? '미리 보기 닫기' : '모집단위에서 전형 나누기'}
+              </button>
+            </div>
+            {showSplit && (
+              <div className="mt-2 space-y-2">
+                <div className="max-h-48 overflow-auto rounded-lg bg-white">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 bg-slate-50 text-slate-500">
+                      <tr>
+                        <th className="px-2 py-1 text-left">대학</th>
+                        <th className="px-2 py-1 text-left">지금 모집단위</th>
+                        <th className="px-2 py-1 text-left">→ 세부유형</th>
+                        <th className="px-2 py-1 text-left">→ 모집단위</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {splits.map(({ r, s }) => (
+                        <tr key={r.app.id} className="border-t border-slate-100">
+                          <td className="px-2 py-1">{r.university}</td>
+                          <td className="px-2 py-1 text-slate-500">{r.major}</td>
+                          <td className="px-2 py-1 font-medium">{r.track ? <span title="이미 세부유형이 있어 그대로 둡니다">{r.track} (유지)</span> : s.track}</td>
+                          <td className="px-2 py-1 font-medium">{s.major}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <button className={btn.primary} onClick={applySplits}>
+                  {splits.length}건 나누기 적용
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <p className="text-xs text-slate-500">
           노란 칸은 비어 있는 칸입니다. 여기서 입력하면 앱에 저장되고 다른 화면에도 반영됩니다. 최종결과·최초후보순위·등록여부는 조회 목록의 기록에서
           자동으로 채워집니다(최초후보순위 = 처음 받은 예비번호, 등록 = ★등록). 1단계 불합격은 최종 불합격으로 기록됩니다. 비고 열은 개인정보 보호를 위해 비워서 내보냅니다.
@@ -145,8 +202,21 @@ export function NeisModal({
                       <option>불합격</option>
                     </select>
                   </td>
-                  <td className={`whitespace-nowrap px-1.5 py-1 font-semibold ${r.result ? '' : 'text-amber-600'}`} title="조회 목록의 기록에서 자동">
-                    {r.result || (r.app.status === '예비' ? `(예비 ${r.app.waitNo || ''})` : '(미정)')}
+                  <td className="px-1 py-1" title="최종 결과 (1단계 결과와 따로). 고르면 조회 목록 기록에도 남습니다">
+                    {r.stage1 === '불합격' ? (
+                      <span className="px-1 font-semibold">불합격</span>
+                    ) : (
+                      <select
+                        className={`${cell} w-24 font-semibold ${r.result ? '' : empty}`}
+                        value={r.result}
+                        onChange={(e) => e.target.value && onChangeApp(r.app.id, (a) => recordResult(a, e.target.value as '합격' | '충원합격' | '불합격'))}
+                      >
+                        <option value="">{r.app.status === '예비' ? `(예비 ${r.app.waitNo || ''})` : '(미정)'}</option>
+                        <option>합격</option>
+                        <option>충원합격</option>
+                        <option>불합격</option>
+                      </select>
+                    )}
                   </td>
                   <td className="px-1 py-1">
                     {r.result === '불합격' && r.stage1 !== '불합격' ? (

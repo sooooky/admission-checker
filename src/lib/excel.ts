@@ -3,6 +3,7 @@ import type { Application, Student, VaultData } from './types';
 import { NEIS_PERIODS, admLabel, entryDate, entryText, hasMinReq, historyText, newId, parseAdm, parseMinReq } from './types';
 import { computeStats, pct } from './insights';
 import { downloadBlob } from './storage';
+import { splitMajor } from './splitMajor';
 import {
   KIND_MESSAGE,
   decodeText,
@@ -222,6 +223,13 @@ const studentKey = (s: Pick<Student, 'name' | 'birth' | 'phone'>) => `${s.name}|
 const appKey = (a: Pick<Application, 'studentId' | 'university' | 'major' | 'examNo'>) =>
   `${a.studentId}|${a.university}|${a.major}|${a.examNo}`;
 
+/** 전형 칸이 비어 있고 모집단위에 전형이 함께 적혀 있으면 나눔 */
+function splitTrackMajor(track: string, major: string): { track: string; major: string } {
+  if (track) return { track, major };
+  const s = splitMajor(major);
+  return s ? { track: s.track, major: s.major } : { track: '', major };
+}
+
 /** 시기 칸이 NEIS 값(수시·수시1차·수시2차)이면 그대로 */
 function periodOf(raw: string): Pick<Application, 'period'> {
   const v = raw.replace(/\s/g, '');
@@ -237,7 +245,13 @@ export function buildImport(
   const students = mode === 'replace' ? [] : base.students.map((s) => ({ ...s }));
   const applications = mode === 'replace' ? [] : base.applications.map((a) => ({ ...a }));
   const byKey = new Map(students.map((s) => [studentKey(s), s]));
-  const appKeys = new Set(applications.map(appKey));
+  // 같은 원서 판단: 모집단위에 전형이 섞여 있던 예전 값도 나눈 값과 같은 원서로 봄
+  const keysOf = (x: Application) => {
+    const sp = splitMajor(x.major);
+    return sp ? [appKey(x), appKey({ ...x, major: sp.major })] : [appKey(x)];
+  };
+  const appByKey = new Map<string, Application>();
+  for (const x of applications) for (const k of keysOf(x)) appByKey.set(k, x);
   let addedStudents = 0;
   let addedApplications = 0;
   let skippedRows = 0;
@@ -271,8 +285,7 @@ export function buildImport(
         id: newId(),
         studentId: student.id,
         university,
-        track: get(row, g.track),
-        major: get(row, g.major),
+        ...splitTrackMajor(get(row, g.track), get(row, g.major)),
         examNo: get(row, g.examNo).replace(/\s/g, ''),
         status: '미조회',
         waitNo: '',
@@ -285,14 +298,14 @@ export function buildImport(
         history: [],
       };
       const k = appKey(app);
-      if (appKeys.has(k)) {
-        const existing = applications.find((x) => appKey(x) === k);
+      if (appByKey.has(k)) {
+        const existing = appByKey.get(k);
         if (existing && !existing.minReq && app.minReq) existing.minReq = app.minReq;
         if (existing && !existing.track && app.track) existing.track = app.track;
         if (existing && !existing.period && app.period) existing.period = app.period;
         continue;
       }
-      appKeys.add(k);
+      appByKey.set(k, app);
       applications.push(app);
       addedApplications++;
     }
