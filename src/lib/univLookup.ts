@@ -1,4 +1,5 @@
 import { UNIV_DIRECTORY } from '../data/univDirectory';
+import { JUNIOR_COLLEGES } from '../data/univWaitlistAll';
 import type { UniversityInfo } from './types';
 
 export interface DirEntry {
@@ -104,9 +105,15 @@ const findCached = (name: string) => {
   return r;
 };
 
+// 내장 목록에 없는 전문대학: 이름으로 찾음 ("경복대" = "경복대학교", "명지전문대" = "명지전문대학")
+const juniorKey = (n: string) => n.replace(/\s+/g, '').replace(/\(.*?\)/g, '').replace(/(대학교|대학|대)$/, '');
+const juniorByKey = new Map(JUNIOR_COLLEGES.map((n) => [juniorKey(n), n]));
+/** 전문대학이면 그 정식 이름. 이름이 비슷한 4년제(가톨릭상지대 → 가톨릭대)로 잘못 찾지 않게 먼저 확인 */
+export const juniorCollegeOf = (name: string) => juniorByKey.get(juniorKey(name));
+
 export function resolveUniv(name: string, info?: UniversityInfo): ResolvedUniv {
   const pinned = info?.dirName ? DIRECTORY.find((d) => d.name === info.dirName) : undefined;
-  const found = pinned ? [pinned] : findCached(name);
+  const found = pinned ? [pinned] : juniorCollegeOf(name) ? [] : findCached(name);
   const dir = found.length === 1 ? found[0] : undefined;
   return {
     url: info?.url ?? '',

@@ -1,8 +1,9 @@
 // 대학별 기본 일정(발표·고사)을 화면용 일정으로 만듭니다.
 import { UNIV_SCHEDULE } from '../data/univSchedule';
 import { UNIV_WAITLIST } from '../data/univWaitlist';
+import { WAITLIST_ALL } from '../data/univWaitlistAll';
 import type { ScheduleEvent, UniversityRegistry } from './types';
-import { resolveUniv } from './univLookup';
+import { juniorCollegeOf, resolveUniv } from './univLookup';
 
 type Row = (typeof UNIV_SCHEDULE)[number];
 
@@ -11,7 +12,7 @@ const byDir = new Map<string, { row: Row; id: string }[]>();
 {
   const seq = new Map<string, number>();
   // 충원 일정은 뒤에 붙여 기존 일정의 id(숨김 설정)가 바뀌지 않게
-  for (const row of [...UNIV_SCHEDULE, ...UNIV_WAITLIST]) {
+  for (const row of [...UNIV_SCHEDULE, ...UNIV_WAITLIST, ...WAITLIST_ALL]) {
     const [dir, date, , title] = row;
     const k = `${dir}:${date}:${title}`;
     const n = (seq.get(k) ?? 0) + 1;
@@ -41,13 +42,16 @@ export function builtinEvents(univNames: string[], universities: UniversityRegis
   const covered = new Set<string>();
   for (const name of new Set(univNames)) {
     const info = universities[name];
-    const r = resolveUniv(name, info);
-    // 캠퍼스를 정하지 않았어도 후보 캠퍼스들의 일정이 모두 같으면(캠퍼스 구분 없이 운영) 그 일정을 씁니다.
-    const dir = r.dir ?? (r.candidates.length && sameSchedule(r.candidates.map((c) => c.name)) ? r.candidates[0] : undefined);
-    if (!dir) continue;
-    covered.add(dir.name);
+    let dirName = info?.dirName ? undefined : juniorCollegeOf(name);
+    if (!dirName) {
+      const r = resolveUniv(name, info);
+      // 캠퍼스를 정하지 않았어도 후보 캠퍼스들의 일정이 모두 같으면(캠퍼스 구분 없이 운영) 그 일정을 씁니다.
+      dirName = (r.dir ?? (r.candidates.length && sameSchedule(r.candidates.map((c) => c.name)) ? r.candidates[0] : undefined))?.name;
+    }
+    if (!dirName) continue;
+    covered.add(dirName);
     const hidden = new Set(info?.hiddenBuiltin ?? []);
-    for (const { row, id } of byDir.get(dir.name) ?? []) {
+    for (const { row, id } of byDir.get(dirName) ?? []) {
       if (!hidden.has(id)) out.push(toEvent(name, id, row));
     }
   }
