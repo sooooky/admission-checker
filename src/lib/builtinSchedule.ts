@@ -1,5 +1,6 @@
 // 대학별 기본 일정(발표·고사)을 화면용 일정으로 만듭니다.
 import { UNIV_SCHEDULE } from '../data/univSchedule';
+import { UNIV_WAITLIST } from '../data/univWaitlist';
 import type { ScheduleEvent, UniversityRegistry } from './types';
 import { resolveUniv } from './univLookup';
 
@@ -9,7 +10,8 @@ type Row = (typeof UNIV_SCHEDULE)[number];
 const byDir = new Map<string, { row: Row; id: string }[]>();
 {
   const seq = new Map<string, number>();
-  for (const row of UNIV_SCHEDULE) {
+  // 충원 일정은 뒤에 붙여 기존 일정의 id(숨김 설정)가 바뀌지 않게
+  for (const row of [...UNIV_SCHEDULE, ...UNIV_WAITLIST]) {
     const [dir, date, , title] = row;
     const k = `${dir}:${date}:${title}`;
     const n = (seq.get(k) ?? 0) + 1;

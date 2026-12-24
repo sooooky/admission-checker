@@ -18,7 +18,7 @@
 - `src/data/univDirectory.ts`: 내장 4년제 대학 목록(입학처·시행계획 링크). 대학명 매칭은 `lib/univLookup.ts`의 `findUniversity`/`resolveUniv`(캠퍼스·줄임말 처리).
 - `src/lib/neis.ts`: NEIS 진학결과 입력 양식 변환(`toNeisRow`: 최종결과·불합격사유·최초후보순위=처음 예비번호·등록여부 자동), 점검(`neisCheck`=양식의 저장점검 수식), 내보내기(`exportNeis`: 드롭다운·조건부서식·표준코드 시트). 수시 원서만, 비고 열은 항상 빈칸(앱 메모는 개인정보라 내보내지 않음). 1단계 결과는 `setStage1()`(1단계 불합격이면 결과도 불합격 기록, 1단계 합격은 최종 결과와 무관). 모집단위에서 학과명만 남기고 나머지는 모두 세부유형으로: `lib/splitMajor.ts`(`splitMajor`, 기존 세부유형엔 `mergeTrack`로 덧붙임)(불러오기 자동, NEIS 창 미리 보기 후 적용). 편집 창은 `components/NeisModal.tsx`.
 - `src/lib/insights.ts`: 등록 대학·정시 규칙 경고(`studentInsight`)와 진학 실적 집계(`computeStats`). 모집 시기는 `admTypeOf()`(없으면 수시).
-- `src/data/commonSchedule.ts`: 전국 공통 일정. `src/data/univSchedule.ts`: 대학별 기본 일정(합격자·1단계·충원 발표, 면접·논술·실기; 수시 일정 달력 엑셀의 '일정목록' 시트에서 변환). `lib/builtinSchedule.ts` 가 학생 지원·등록 대학에 맞춰 화면용 일정(`builtin: true`, 저장하지 않음)으로 만들고, 숨김은 `UniversityInfo.hiddenBuiltin`. 학년도가 바뀌면 data 폴더 파일들을 갱신.
+- `src/data/commonSchedule.ts`: 전국 공통 일정. `src/data/univSchedule.ts`: 대학별 기본 일정(합격자·1단계·충원 발표, 면접·논술·실기; 수시 일정 달력 엑셀의 '일정목록' 시트에서 변환). `src/data/univWaitlist.ts`: 12월 충원(추가)합격 발표·등록 마감·전화 충원 일정(대구·경북·수도권 정리 자료, 도우미 함수 `pass/due/phone/end` 로 작성; 기존 일정 id 가 바뀌지 않게 `UNIV_SCHEDULE` 뒤에 붙음). `lib/builtinSchedule.ts` 가 학생 지원·등록 대학에 맞춰 화면용 일정(`builtin: true`, 저장하지 않음)으로 만들고, 숨김은 `UniversityInfo.hiddenBuiltin`. 학년도가 바뀌면 data 폴더 파일들을 갱신.
 
 ## 원칙
 - 학생 개인정보를 외부로 전송하는 코드를 추가하지 말 것. 배포 빌드의 CSP(`vite.config.ts`)는 `connect-src 'none'`.
