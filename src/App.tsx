@@ -47,6 +47,11 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('list');
   const [hideInfo, setHideInfo] = useState(false);
   const [schedUniv, setSchedUniv] = useState<string | null>(null);
+  const [schedLinks, setSchedLinks] = useState(false);
+  const openSchedule = useCallback((univ: string, opts?: { links?: boolean }) => {
+    setSchedLinks(!!opts?.links);
+    setSchedUniv(univ);
+  }, []);
   const [modal, setModal] = useState<null | 'import' | 'settings' | 'neis' | { edit: Application | null }>(null);
 
   const keyRef = useRef<KeyHandle | null>(null);
@@ -308,7 +313,7 @@ export default function App() {
   ];
 
   return (
-    <OpenScheduleContext.Provider value={setSchedUniv}>
+    <OpenScheduleContext.Provider value={openSchedule}>
     <div className="min-h-screen pb-16">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
@@ -478,6 +483,11 @@ export default function App() {
           onSave={(ev) => setSchedule((cur) => (cur.some((x) => x.id === ev.id) ? cur.map((x) => (x.id === ev.id ? ev : x)) : [...cur, ev]))}
           onDelete={(ev) => setSchedule((cur) => cur.filter((x) => x.id !== ev.id))}
           onHideBuiltin={hideBuiltin}
+          info={universities[schedUniv]}
+          startWithLinks={schedLinks}
+          onUpdateInfo={(patch) =>
+            setUniversities((u) => ({ ...u, [schedUniv]: { ...(u[schedUniv] ?? { url: '', memo: '' }), ...patch } }))
+          }
         />
       )}
       <Toaster />

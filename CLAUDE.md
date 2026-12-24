@@ -11,6 +11,7 @@
 - `src/lib/crypto.ts`: PBKDF2 → AES-GCM. 학생 정보는 반드시 암호화된 상태로만 localStorage(`admchk_vault_v1`)에 저장.
 - `src/lib/excel.ts`: ExcelJS(동적 import)로 읽기/쓰기, 열 자동 매핑(`guessMapping`). 읽기 순서: 형식 진단 → ExcelJS → docProps 제거 후 ExcelJS → `sheetSources.ts`의 예비 해석기(`readXlsxLite`).
 - `src/lib/mergeImport.ts`: 불러오기 '기존 목록에 추가·보완' 모드(교체 모드는 `buildImport`). 학생은 이름(`nameKey`: 공백·괄호 무시)+생년월일(없으면 핸드폰·유일한 동명)으로 찾고, 이름은 같은데 생년월일이 다르면 '확인 필요'로 선생님이 고름(이름이 같은 학생으로 모두 합치기 버튼). '기존 학생만 보완'(목록이 있으면 기본 켜짐)은 목록에 없는 학생을 건너뜀(건너뜀 목록에서 [추가] 가능). 새 원서는 체크칸으로 하나씩 뺄 수 있음(`AppDecision` 'skip'). 원서는 같은 학생·같은 대학(`sameUniv`, 줄임말·캠퍼스)·같은 모집단위(공백·학과/학부·전형 무시) 또는 수험번호로 찾음. 같은 원서는 결과·메모·등록을 건드리지 않고 빈칸만 채우며, '더 자세한 값'(새 값이 기존 값을 포함하고 더 긺) 바꾸기는 선택. 동명이인·애매한 원서는 `MergePreview` 에서 선생님이 고름. 대학명이 바뀌면 App 이 대학 정보(조회 주소 등)를 새 이름으로 복사.
+- 링크 고치기: `components/UnivLinksEditor.tsx`(조회·입학처·시행계획, 직접 고친 주소 > 내장 기본, [기본으로 되돌리기]). [대학 정보] 카드와 대학 일정 창(`UnivScheduleModal`, 조회 목록 [조회 ↗] 옆 ✎ 는 `OpenScheduleContext(univ, { links: true })`로 링크 칸을 펼쳐서 엶)에서 씀.
 - `src/lib/sheetSources.ts`: 파일 형식 진단(DRM·암호·xls·HTML·CSV), 붙여넣기/CSV(`parseDelimited`), NEIS 웹 형식 .xls(`parseHtmlTables`), 머리글 탐지(`gridToSheet`). 학교 업무용 PC의 문서보안(DRM) 파일은 브라우저에서 읽을 수 없어 붙여넣기로 우회.
 - `src/lib/autofill.ts`: 자동입력 코드 인코딩 + 북마클릿. `admchkAutofill` 함수는 `toString()` 으로 북마클릿이 되므로 외부 참조 금지.
 - 결과는 `Application.history`(시간순 `ResultEntry` 배열, 마지막이 현재 상태)가 원본이고, `status/waitNo/round/checkedAt` 은 `withHistory()` 로 계산되는 값. 결과 기록은 `recordResult()`(이전 기록 보존, 30분 안 재기록은 고침), 취소는 `undoLast()`. 예전 데이터(version 1, 차수별)는 `migrateVault()` 가 차수 순으로 정렬해 version 2 로 변환.

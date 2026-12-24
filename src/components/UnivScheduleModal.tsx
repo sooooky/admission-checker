@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import type { ScheduleEvent } from '../lib/types';
+import type { ScheduleEvent, UniversityInfo } from '../lib/types';
 import { newId } from '../lib/types';
 import { EventModal, nextPreset, shortDate, ymd } from './CalendarView';
 import { Modal, btn, toast } from './ui';
+import { UnivLinksEditor } from './UnivLinksEditor';
 
 /** 한 대학의 발표·등록 일정을 보고 추가·수정·삭제(기본 일정은 숨기기)하는 창 */
 export function UnivScheduleModal({
@@ -12,6 +13,9 @@ export function UnivScheduleModal({
   onSave,
   onDelete,
   onHideBuiltin,
+  info,
+  onUpdateInfo,
+  startWithLinks = false,
 }: {
   univ: string;
   /** 이 대학의 일정 (직접 넣은 일정 + 기본 일정) */
@@ -20,6 +24,11 @@ export function UnivScheduleModal({
   onSave: (ev: ScheduleEvent) => void;
   onDelete: (ev: ScheduleEvent) => void;
   onHideBuiltin: (univ: string, eventId: string) => void;
+  /** 대학 정보(조회·입학처 링크) */
+  info?: UniversityInfo;
+  onUpdateInfo?: (patch: Partial<UniversityInfo>) => void;
+  /** 링크 칸을 펼친 채로 열기 */
+  startWithLinks?: boolean;
 }) {
   const [editing, setEditing] = useState<{ ev: ScheduleEvent; isNew: boolean; from?: ScheduleEvent } | null>(null);
   const today = ymd(new Date());
@@ -44,8 +53,17 @@ export function UnivScheduleModal({
   }
 
   return (
-    <Modal title={`📅 ${univ} 일정`} onClose={onClose}>
+    <Modal title={`📅 ${univ} 일정·링크`} onClose={onClose}>
       <div className="space-y-3">
+        {onUpdateInfo && (
+          <details className="rounded-xl bg-slate-50 p-3" open={startWithLinks} data-testid="univ-links">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700">🔗 조회·입학처 링크 고치기</summary>
+            <p className="mt-1 text-xs text-slate-500">대학 페이지 주소가 바뀌었으면 여기서 새 주소로 바꾸세요. 모든 화면의 [조회 ↗]·[입학처] 버튼에 바로 반영됩니다.</p>
+            <div className="mt-2">
+              <UnivLinksEditor univ={univ} info={info} onUpdate={onUpdateInfo} />
+            </div>
+          </details>
+        )}
         {sorted.length === 0 && <p className="text-sm text-slate-500">등록된 일정이 없습니다.</p>}
         <ul className="space-y-2">
           {sorted.map((e) => {

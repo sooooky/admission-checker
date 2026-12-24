@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Application, ScheduleEvent, Status, Student, UniversityRegistry } from '../lib/types';
 import { STATUSES, admLabel, admTypeOf, checkedToday, setStage1, entryDate, entryText, hasMinReq, nextMinReq, recordResult, undoLast, type MinReq } from '../lib/types';
 import { birthAs, formatBirth, formatDateTime, maskName, maskPhone } from '../lib/format';
@@ -6,7 +6,7 @@ import { encodePayload } from '../lib/autofill';
 import type { Settings } from '../lib/storage';
 import { STATUS_STYLE } from './status';
 import { resolveUniv } from '../lib/univLookup';
-import { UnivLink } from './UnivLink';
+import { OpenScheduleContext, UnivLink } from './UnivLink';
 import { isPass, studentInsight, type StudentInsight } from '../lib/insights';
 import { nextEventFor, shortDate } from './CalendarView';
 import { btn, copyText, inputCls, toast } from './ui';
@@ -377,6 +377,7 @@ function AppRow({
   firstExamNo: string;
   clusterSize: number;
 }) {
+  const openSchedule = useContext(OpenScheduleContext);
   // 예비번호 칸은 이 줄의 [예비]를 방금 눌렀을 때만 커서를 가져옵니다.
   // (검색 등으로 목록이 다시 그려질 때 커서를 빼앗아 스크롤이 튀는 문제 방지)
   const [focusWait, setFocusWait] = useState(false);
@@ -499,6 +500,14 @@ function AppRow({
           }
         >
           {linkKind === 'home' ? '입학처 ↗' : '조회 ↗'}
+        </button>
+        <button
+          className="rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-blue-700"
+          onClick={() => openSchedule(a.university, { links: true })}
+          title={`${a.university} 조회·입학처 링크 고치기`}
+          aria-label="조회 링크 고치기"
+        >
+          ✎
         </button>
         <button className={btn.chip} onClick={() => copyText(a.examNo, '수험번호')} title="수험번호 복사">
           #{hideInfo ? '••••' : a.examNo || '없음'}

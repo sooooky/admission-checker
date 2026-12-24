@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
 /** 대학 일정 창을 여는 함수 (App 에서 제공) */
-export const OpenScheduleContext = createContext<(univ: string) => void>(() => {});
+export const OpenScheduleContext = createContext<(univ: string, opts?: { links?: boolean }) => void>(() => {});
 
 /** 누르면 그 대학의 일정 창(보기·추가·수정)이 열리는 대학 이름 */
 export function UnivLink({ univ, children, className = '' }: { univ: string; children?: ReactNode; className?: string }) {
