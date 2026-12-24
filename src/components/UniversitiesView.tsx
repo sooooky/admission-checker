@@ -10,6 +10,7 @@ import { isSafeUrl, openExternal } from './ApplicationsView';
 import { EventModal, nextEventFor, nextPreset, shortDate, ymd } from './CalendarView';
 import { btn, inputCls, toast } from './ui';
 import { UnivLink } from './UnivLink';
+import { UnivLinksEditor } from './UnivLinksEditor';
 
 export function UniversitiesView({
   applications,
@@ -264,7 +265,7 @@ function UnivRow({
             🔍 찾기
           </button>
           <button className={btn.chip} onClick={() => setShowLinks(!showLinks)}>
-            {showLinks ? '접기' : '링크 수정'}
+            {showLinks ? '접기' : '✎ 입학처·시행계획 링크 수정'}
           </button>
           {row.total === 0 && (
             <button className={`${btn.chip} text-red-600`} onClick={onRemove} title="대학 정보 삭제 (일정은 남습니다)">
@@ -297,9 +298,8 @@ function UnivRow({
       </div>
 
       {(showLinks || (notInDir && !info.home && !info.plan)) && (
-        <div className="mt-2 grid gap-2 md:grid-cols-2">
-          {urlField('home', r.dir ? `입학처 (기본: ${r.dir.home})` : '입학처 홈페이지 주소')}
-          {urlField('plan', r.dir?.plan ? '시행계획·모집요강 (기본: 내장 링크)' : '모집요강·시행계획 링크')}
+        <div className="mt-2 space-y-2">
+          <UnivLinksEditor univ={row.name} info={info} onUpdate={onUpdate} fields={['home', 'plan']} />
           {info.dirName && (
             <button className="text-left text-xs text-slate-500 underline" onClick={() => onUpdate({ dirName: undefined })}>
               캠퍼스 선택 취소 ({info.dirName})
